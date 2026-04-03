@@ -1,0 +1,59 @@
+# WPF / Visual Studio
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Bb]in/
+[Oo]bj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.log
+*.tmp
+*.pdb
+*.idb
+*.dll
+*.exe
+*.ilk
+*.exp
+*.iobj
+*.ipdb
+*.vshost.*
+*.cache
+*.aps
+*.ncb
+*.opt
+*.plg
+*.aps
+*.resx
+*.cache
+*.scc
+*.vs/
+*.VSWorkspaceState.json
+*.ReSharper.*
+
+# NuGet
+packages/
+*.nupkg
+
+# User-specific files
+*.DotSettings.user
+
+# Build results
+[Dd]ebug/
+[Rr]elease/
+AnyCPU/
+
+# Logs
+logs/
+*.log
+
+# Environment
+.env
+*.env.local
+
+# Secrets (НИКОГДА не коммитьте!)
+*.key
+*.pem
+*.crt

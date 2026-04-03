@@ -1,0 +1,148 @@
+﻿<Window x:Class="HttpMonitorApp.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="HTTP Monitor - Система мониторинга запросов" 
+        Height="700" Width="1200"
+        WindowState="Maximized">
+
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TabControl Grid.Row="0" Grid.RowSpan="2">
+            <!-- Вкладка СЕРВЕР -->
+            <TabItem Header="Сервер">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Панель управления сервером -->
+                    <GroupBox Grid.Row="0" Header="Управление сервером" Margin="5">
+                        <StackPanel Orientation="Horizontal" Margin="10">
+                            <TextBlock Text="Порт:" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBox x:Name="txtPort" Width="100" Text="8080" Margin="0,0,20,0"/>
+                            <Button x:Name="btnStartServer" Content="Запустить сервер" 
+                                    Click="BtnStartServer_Click" Width="150" Margin="0,0,10,0"/>
+                            <Button x:Name="btnStopServer" Content="Остановить сервер" 
+                                    Click="BtnStopServer_Click" Width="150" IsEnabled="False"/>
+                            <TextBlock x:Name="txtServerStatus" Text="Остановлен" 
+                                       VerticalAlignment="Center" Margin="20,0,0,0" 
+                                       FontWeight="Bold" Foreground="Red"/>
+                        </StackPanel>
+                    </GroupBox>
+
+                    <!-- Статистика -->
+                    <GroupBox Grid.Row="1" Header="Статистика" Margin="5">
+                        <Grid Margin="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition/>
+                                <ColumnDefinition/>
+                                <ColumnDefinition/>
+                                <ColumnDefinition/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="5">
+                                <TextBlock Text="Всего запросов:" FontWeight="Bold"/>
+                                <TextBlock x:Name="txtTotalRequests" Text="0" FontSize="16" Foreground="Blue"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="5">
+                                <TextBlock Text="GET запросов:" FontWeight="Bold"/>
+                                <TextBlock x:Name="txtGetRequests" Text="0" FontSize="16" Foreground="Green"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Margin="5">
+                                <TextBlock Text="POST запросов:" FontWeight="Bold"/>
+                                <TextBlock x:Name="txtPostRequests" Text="0" FontSize="16" Foreground="Orange"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="3" Margin="5">
+                                <TextBlock Text="Время работы:" FontWeight="Bold"/>
+                                <TextBlock x:Name="txtUptime" Text="00:00:00" FontSize="16" Foreground="Purple"/>
+                            </StackPanel>
+                        </Grid>
+                    </GroupBox>
+
+                    <!-- Логи -->
+                    <GroupBox Grid.Row="2" Header="Логи запросов" Margin="5">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="5">
+                                <TextBlock Text="Фильтр:" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                <ComboBox x:Name="cmbLogFilter" Width="150" Margin="0,0,20,0" 
+                                          SelectionChanged="CmbLogFilter_SelectionChanged">
+                                    <ComboBoxItem Content="Все запросы" IsSelected="True"/>
+                                    <ComboBoxItem Content="GET"/>
+                                    <ComboBoxItem Content="POST"/>
+                                </ComboBox>
+                                <Button Content="Сохранить логи" Click="BtnSaveLogs_Click" Width="120"/>
+                            </StackPanel>
+
+                            <ListBox x:Name="lstLogs" Grid.Row="1" Margin="5" 
+                                     ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
+                        </Grid>
+                    </GroupBox>
+                </Grid>
+            </TabItem>
+
+            <!-- Вкладка КЛИЕНТ -->
+            <TabItem Header="Клиент">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <GroupBox Grid.Row="0" Header="Настройки запроса" Margin="5">
+                        <Grid Margin="10">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
+                                <TextBlock Text="URL:" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                <TextBox x:Name="txtClientUrl" Width="400" 
+                                         Text="http://localhost:8080/api/status" Margin="0,0,10,0"/>
+                                <ComboBox x:Name="cmbMethod" Width="100">
+                                    <ComboBoxItem Content="GET" IsSelected="True"/>
+                                    <ComboBoxItem Content="POST"/>
+                                </ComboBox>
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="1" Margin="0,0,0,10">
+                                <TextBlock Text="Тело запроса (JSON):" Margin="0,0,0,5"/>
+                                <TextBox x:Name="txtRequestBody" Height="100" TextWrapping="Wrap"
+                                         AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
+                                         Text="{}{&quot;message&quot;: &quot;Привет, сервер!&quot;}"/>
+                            </StackPanel>
+
+                            <Button Grid.Row="2" Content="Отправить запрос" Click="BtnSendRequest_Click" 
+                                    Width="150" HorizontalAlignment="Left"/>
+                        </Grid>
+                    </GroupBox>
+
+                    <GroupBox Grid.Row="1" Header="Ответ сервера" Margin="5">
+                        <TextBox x:Name="txtResponse" Height="200" TextWrapping="Wrap" 
+                                 VerticalScrollBarVisibility="Auto" IsReadOnly="True" Margin="5"/>
+                    </GroupBox>
+                </Grid>
+            </TabItem>
+        </TabControl>
+
+        <!-- Строка состояния -->
+        <StatusBar Grid.Row="2">
+            <StatusBarItem>
+                <TextBlock x:Name="txtStatusBar" Text="Готов к работе"/>
+            </StatusBarItem>
+        </StatusBar>
+    </Grid>
+</Window>

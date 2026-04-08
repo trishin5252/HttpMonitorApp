@@ -1,43 +1,51 @@
 ﻿using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace HttpMonitorApp
 {
     public partial class MainWindow : Window
     {
-        // HTTP Server
+        // ===== HTTP SERVER =====
         private HttpListener? _listener;
         private bool _isServerRunning = false;
         private DateTime _serverStartTime;
         private DispatcherTimer? _uptimeTimer;
 
-        // Statistics
+        // ===== STATISTICS =====
         private int _totalRequests = 0;
         private int _getRequests = 0;
         private int _postRequests = 0;
+        private double _totalResponseTime = 0;
 
-        // Logs
+        // ===== LOAD CHART DATA =====
+        private List<int> _requestsPerMinute = new List<int>();
+        private DateTime _lastMinuteCheck;
+        private int _requestsThisMinute = 0;
+
+        // ===== LOGS =====
         private List<string> _allLogs = new List<string>();
 
-        // Messages storage
-        private ObservableCollection<Message> _messages = new ObservableCollection<Message>();
+        // ===== MESSAGES STORAGE =====
+        private List<MessageData> _messages = new List<MessageData>();
         private int _messageIdCounter = 0;
 
         public MainWindow()
         {
             InitializeComponent();
             InitializeUptimeTimer();
+            _lastMinuteCheck = DateTime.Now;
         }
 
         private void InitializeUptimeTimer()
@@ -53,6 +61,15 @@ namespace HttpMonitorApp
             {
                 TimeSpan uptime = DateTime.Now - _serverStartTime;
                 txtUptime.Text = uptime.ToString(@"hh\:mm\:ss");
+
+                // Обновляем график каждую минуту
+                if ((DateTime.Now - _lastMinuteCheck).TotalMinutes >= 1)
+                {
+                    _requestsPerMinute.Add(_requestsThisMinute);
+                    _requestsThisMinute = 0;
+                    _lastMinuteCheck = DateTime.Now;
+                    UpdateLoadChart();
+                }
             }
             else
             {
@@ -60,7 +77,7 @@ namespace HttpMonitorApp
             }
         }
 
-        // ===== СЕРВЕР =====
+        // ===== SERVER START/STOP =====
 
         private async void BtnStartServer_Click(object sender, RoutedEventArgs e)
         {
@@ -79,27 +96,23 @@ namespace HttpMonitorApp
                 btnStopServer.IsEnabled = true;
                 txtPort.IsEnabled = false;
                 txtServerStatus.Text = "Запущен";
-                txtServerStatus.Foreground = System.Windows.Media.Brushes.Green;
+                txtServerStatus.Foreground = Brushes.Green;
                 txtStatusBar.Text = $"Сервер запущен на http://localhost:{port}";
 
                 await Task.Run(() => ProcessRequests());
 
-                MessageBox.Show($"Сервер запущен на порту {port}\n\n" +
-                               $"Проверьте в браузере: http://localhost:{port}/api/status",
-                    "Успех", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show($"Сервер запущен на порту {port}", "Успех",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (HttpListenerException ex)
             {
                 MessageBox.Show($"Ошибка запуска сервера: {ex.Message}\n\n" +
-                               $"Возможные решения:\n" +
-                               $"1. Попробуйте другой порт (например, 5000 или 8081)\n" +
-                               $"2. Запустите Visual Studio от имени администратора\n" +
-                               $"3. Проверьте, не занят ли порт другой программой",
+                               $"Попробуйте:\n1. Другой порт (5000, 8081)\n2. Запуск от администратора",
                     "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Ошибка запуска сервера: {ex.Message}", "Ошибка",
+                MessageBox.Show($"Ошибка: {ex.Message}", "Ошибка",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
@@ -113,10 +126,7 @@ namespace HttpMonitorApp
                     HttpListenerContext context = await _listener.GetContextAsync();
                     await Task.Run(() => HandleRequest(context));
                 }
-                catch
-                {
-                    // Игнорируем ошибки при остановке сервера
-                }
+                catch { /* Игнорируем при остановке */ }
             }
         }
 
@@ -124,7 +134,6 @@ namespace HttpMonitorApp
         {
             HttpListenerRequest request = context.Request;
             HttpListenerResponse response = context.Response;
-
             Stopwatch stopwatch = Stopwatch.StartNew();
             string method = request.HttpMethod;
             string url = request.Url.PathAndQuery;
@@ -148,9 +157,11 @@ namespace HttpMonitorApp
                 }
 
                 _totalRequests++;
+                _requestsThisMinute++;
                 UpdateStatistics();
 
                 stopwatch.Stop();
+                _totalResponseTime += stopwatch.ElapsedMilliseconds;
                 AddLog(method, url, response.StatusCode, stopwatch.Elapsed);
             }
             catch
@@ -180,12 +191,12 @@ namespace HttpMonitorApp
                     uptime = (DateTime.Now - _serverStartTime).TotalSeconds,
                     messagesCount = _messages.Count
                 };
-                responseData = JsonConvert.SerializeObject(status, Newtonsoft.Json.Formatting.Indented);
+                responseData = JsonConvert.SerializeObject(status, Formatting.Indented);
                 response.ContentType = "application/json";
             }
             else if (request.Url.PathAndQuery == "/api/messages")
             {
-                responseData = JsonConvert.SerializeObject(_messages, Newtonsoft.Json.Formatting.Indented);
+                responseData = JsonConvert.SerializeObject(_messages, Formatting.Indented);
                 response.ContentType = "application/json";
             }
             else
@@ -212,7 +223,7 @@ namespace HttpMonitorApp
                         var messageData = JsonConvert.DeserializeObject<dynamic>(requestBody);
                         int messageId = ++_messageIdCounter;
 
-                        var message = new Message
+                        var message = new MessageData
                         {
                             Id = messageId,
                             Text = messageData?.message?.ToString() ?? "No message",
@@ -225,21 +236,21 @@ namespace HttpMonitorApp
                         {
                             success = true,
                             messageId = messageId,
-                            timestamp = message.Timestamp.ToString("yyyy-MM-dd HH:mm:ss"),
-                            message = "Message saved successfully"
+                            timestamp = message.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")
                         };
 
-                        string json = JsonConvert.SerializeObject(responseData, Newtonsoft.Json.Formatting.Indented);
+                        string json = JsonConvert.SerializeObject(responseData, Formatting.Indented);
                         byte[] buffer = Encoding.UTF8.GetBytes(json);
                         response.ContentType = "application/json";
                         response.ContentLength64 = buffer.Length;
                         response.OutputStream.Write(buffer, 0, buffer.Length);
                         response.StatusCode = 201;
                     }
-                    catch (Exception ex)
+                    catch
                     {
-                        var errorData = new { success = false, error = ex.Message };
-                        string json = JsonConvert.SerializeObject(errorData, Newtonsoft.Json.Formatting.Indented);
+                        // Исправление ошибок 400: корректный ответ при ошибке парсинга
+                        var errorData = new { success = false, error = "Invalid JSON format" };
+                        string json = JsonConvert.SerializeObject(errorData, Formatting.Indented);
                         byte[] buffer = Encoding.UTF8.GetBytes(json);
                         response.ContentType = "application/json";
                         response.ContentLength64 = buffer.Length;
@@ -273,7 +284,7 @@ namespace HttpMonitorApp
                 btnStopServer.IsEnabled = false;
                 txtPort.IsEnabled = true;
                 txtServerStatus.Text = "Остановлен";
-                txtServerStatus.Foreground = System.Windows.Media.Brushes.Red;
+                txtServerStatus.Foreground = Brushes.Red;
                 txtStatusBar.Text = "Сервер остановлен";
 
                 MessageBox.Show("Сервер остановлен", "Информация",
@@ -286,22 +297,7 @@ namespace HttpMonitorApp
             }
         }
 
-        // ===== ЛОГИРОВАНИЕ =====
-
-        private void AddLog(string method, string url, int status, TimeSpan duration)
-        {
-            Dispatcher.Invoke(() =>
-            {
-                var logText = $"[{DateTime.Now:HH:mm:ss}] {method} {url} - {status} ({duration.TotalMilliseconds:F0}ms)";
-                _allLogs.Add(logText);
-                ApplyLogFilter();
-
-                if (lstLogs.Items.Count > 0)
-                {
-                    lstLogs.ScrollIntoView(lstLogs.Items[lstLogs.Items.Count - 1]);
-                }
-            });
-        }
+        // ===== STATISTICS & CHART =====
 
         private void UpdateStatistics()
         {
@@ -310,6 +306,75 @@ namespace HttpMonitorApp
                 txtTotalRequests.Text = _totalRequests.ToString();
                 txtGetRequests.Text = _getRequests.ToString();
                 txtPostRequests.Text = _postRequests.ToString();
+
+                // Обновляем ProgressBar графика
+                if (_totalRequests > 0)
+                {
+                    pbGetRequests.Value = Math.Min(100, (_getRequests * 100.0) / _totalRequests);
+                    pbPostRequests.Value = Math.Min(100, (_postRequests * 100.0) / _totalRequests);
+                }
+            });
+        }
+
+        // ГРАФИК НАГРУЗКИ (по методичке!)
+        private void UpdateLoadChart()
+        {
+            Dispatcher.Invoke(() =>
+            {
+                spRequestHistory.Children.Clear();
+
+                if (_requestsPerMinute.Count == 0) return;
+
+                int maxRequests = _requestsPerMinute.Max();
+                if (maxRequests == 0) maxRequests = 1;
+
+                for (int i = 0; i < _requestsPerMinute.Count; i++)
+                {
+                    int requests = _requestsPerMinute[i];
+                    double percentage = (requests * 100.0) / maxRequests;
+
+                    var progressBar = new ProgressBar
+                    {
+                        Height = 20,
+                        Maximum = 100,
+                        Value = percentage,
+                        Margin = new Thickness(0, 2, 0, 2),
+                        Foreground = Brushes.SteelBlue,
+                        Width = 300
+                    };
+
+                    var textBlock = new TextBlock
+                    {
+                        Text = $"Минута {i + 1}: {requests} запрос(ов)",
+                        Margin = new Thickness(10, 0, 0, 0),
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+
+                    var stackPanel = new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal,
+                        Children = { progressBar, textBlock }
+                    };
+
+                    spRequestHistory.Children.Add(stackPanel);
+                }
+            });
+        }
+
+        // ===== LOGGING =====
+
+        private void AddLog(string method, string url, int status, TimeSpan duration)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                var logText = $"[{DateTime.Now:HH:mm:ss}] {method,-4} {url,-40} → {status} ({duration.TotalMilliseconds:F0}ms)";
+                _allLogs.Add(logText);
+                ApplyLogFilter();
+
+                if (lstLogs.Items.Count > 0)
+                {
+                    lstLogs.ScrollIntoView(lstLogs.Items[lstLogs.Items.Count - 1]);
+                }
             });
         }
 
@@ -344,23 +409,27 @@ namespace HttpMonitorApp
             ApplyLogFilter();
         }
 
+        // СОХРАНЕНИЕ ЛОГОВ В ФАЙЛ (по методичке!)
         private void BtnSaveLogs_Click(object sender, RoutedEventArgs e)
         {
             try
             {
                 string fileName = $"logs_{DateTime.Now:yyyyMMdd_HHmmss}.txt";
-                File.WriteAllLines(fileName, _allLogs);
-                MessageBox.Show($"Логи сохранены: {fileName}\nВсего записей: {_allLogs.Count}",
+                string fullPath = Path.Combine(Directory.GetCurrentDirectory(), fileName);
+
+                File.WriteAllLines(fullPath, _allLogs);
+
+                MessageBox.Show($"Логи сохранены:\n{fullPath}\n\nВсего записей: {_allLogs.Count}",
                     "Успех", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Ошибка: {ex.Message}", "Ошибка",
+                MessageBox.Show($"Ошибка сохранения: {ex.Message}", "Ошибка",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
-        // ===== КЛИЕНТ =====
+        // ===== HTTP CLIENT =====
 
         private async void BtnSendRequest_Click(object sender, RoutedEventArgs e)
         {
@@ -372,8 +441,6 @@ namespace HttpMonitorApp
                 string requestBody = txtRequestBody.Text;
 
                 txtStatusBar.Text = "Отправка запроса...";
-                btnStartServer.IsEnabled = false;
-                btnStopServer.IsEnabled = false;
 
                 using (HttpClient client = new HttpClient())
                 {
@@ -393,23 +460,17 @@ namespace HttpMonitorApp
                     txtResponse.Text = $"Status: {response.StatusCode} ({(int)response.StatusCode})\n\n{responseBody}";
                     txtStatusBar.Text = $"Запрос выполнен: {response.StatusCode}";
                 }
-
-                btnStartServer.IsEnabled = !_isServerRunning;
-                btnStopServer.IsEnabled = _isServerRunning;
             }
             catch (Exception ex)
             {
                 txtResponse.Text = $"Error: {ex.Message}";
                 txtStatusBar.Text = "Ошибка выполнения запроса";
-                btnStartServer.IsEnabled = !_isServerRunning;
-                btnStopServer.IsEnabled = _isServerRunning;
             }
         }
     }
 
-    // ===== МОДЕЛИ ДАННЫХ =====
-
-    public class Message
+    // ===== МОДЕЛЬ ДАННЫХ =====
+    public class MessageData
     {
         public int Id { get; set; }
         public string Text { get; set; } = string.Empty;

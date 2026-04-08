@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="HTTP Monitor - Система мониторинга запросов" 
-        Height="700" Width="1200"
+        Height="800" Width="1400"
         WindowState="Maximized">
 
     <Grid Margin="10">
@@ -17,6 +17,7 @@
             <TabItem Header="Сервер">
                 <Grid Margin="10">
                     <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
@@ -65,8 +66,26 @@
                         </Grid>
                     </GroupBox>
 
-                    <!-- Логи -->
-                    <GroupBox Grid.Row="2" Header="Логи запросов" Margin="5">
+                    <!-- График нагрузки -->
+                    <GroupBox Grid.Row="2" Header="График нагрузки запросов" Margin="5">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="250">
+                            <StackPanel Margin="10">
+                                <TextBlock Text="GET запросы:" Margin="0,0,0,5"/>
+                                <ProgressBar x:Name="pbGetRequests" Height="25" Maximum="100" Margin="0,0,0,10" 
+                                             Foreground="Green"/>
+
+                                <TextBlock Text="POST запросы:" Margin="0,0,0,5"/>
+                                <ProgressBar x:Name="pbPostRequests" Height="25" Maximum="100" Margin="0,0,0,10" 
+                                             Foreground="Orange"/>
+
+                                <TextBlock Text="История запросов (по минутам):" Margin="0,10,0,5" FontWeight="Bold"/>
+                                <StackPanel x:Name="spRequestHistory" Orientation="Vertical" Margin="0,5"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </GroupBox>
+
+                    <!-- Логи с ОТДЕЛЬНЫМ ползунком -->
+                    <GroupBox Grid.Row="3" Header="Логи запросов" Margin="5">
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
@@ -81,11 +100,18 @@
                                     <ComboBoxItem Content="GET"/>
                                     <ComboBoxItem Content="POST"/>
                                 </ComboBox>
-                                <Button Content="Сохранить логи" Click="BtnSaveLogs_Click" Width="120"/>
+                                <Button Content="Сохранить логи в файл" Click="BtnSaveLogs_Click" Width="180"/>
                             </StackPanel>
 
-                            <ListBox x:Name="lstLogs" Grid.Row="1" Margin="5" 
-                                     ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
+                            <!-- ScrollViewer ТОЛЬКО для ListBox -->
+                            <ScrollViewer Grid.Row="1" Margin="5" 
+                                          VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Auto">
+                                <ListBox x:Name="lstLogs" 
+                                         FontFamily="Consolas" FontSize="11"
+                                         VirtualizingPanel.IsVirtualizing="True"
+                                         VirtualizingPanel.VirtualizationMode="Recycling"/>
+                            </ScrollViewer>
                         </Grid>
                     </GroupBox>
                 </Grid>
@@ -110,7 +136,7 @@
 
                             <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
                                 <TextBlock Text="URL:" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                <TextBox x:Name="txtClientUrl" Width="400" 
+                                <TextBox x:Name="txtClientUrl" Width="500" 
                                          Text="http://localhost:8080/api/status" Margin="0,0,10,0"/>
                                 <ComboBox x:Name="cmbMethod" Width="100">
                                     <ComboBoxItem Content="GET" IsSelected="True"/>
@@ -120,9 +146,8 @@
 
                             <StackPanel Grid.Row="1" Margin="0,0,0,10">
                                 <TextBlock Text="Тело запроса (JSON):" Margin="0,0,0,5"/>
-                                <TextBox x:Name="txtRequestBody" Height="100" TextWrapping="Wrap"
-                                         AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
-                                         Text="{}{&quot;message&quot;: &quot;Привет, сервер!&quot;}"/>
+                                <TextBox x:Name="txtRequestBody" Height="100" TextWrapping="Wrap" 
+                                         AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/>
                             </StackPanel>
 
                             <Button Grid.Row="2" Content="Отправить запрос" Click="BtnSendRequest_Click" 
